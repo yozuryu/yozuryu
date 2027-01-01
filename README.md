@@ -28,3 +28,5 @@ Proof that I do actually play:
 <p><a href="https://github.com/yozuryu?tab=repositories"><picture><source media="(max-width: 600px)" srcset="pictures/notes-phone.svg"><img src="pictures/notes.svg" width="100%" alt="Latest patch notes of my projects"></picture></a></p>
 
 <p><a href="https://yozuryu.github.io/my-savepoint/"><picture><source media="(max-width: 600px)" srcset="pictures/played-phone.svg"><img src="pictures/played.svg" width="100%" alt="Wrong graph. This one's gaming: the days I played in the last year"></picture></a></p>
+
+<p><a href="https://github.com/yozuryu?tab=repositories"><picture><source media="(max-width: 600px)" srcset="pictures/commits-phone.svg"><img src="pictures/commits.svg" width="100%" alt="Now this is the right graph lol: my contributions on GitHub in the last year"></picture></a></p>

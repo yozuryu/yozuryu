@@ -1,5 +1,6 @@
-// Draws the two pictures of the README that change: the gaming graph (pictures/played.svg) and the
-// latest patch notes (pictures/notes.svg), each wide and for a phone. Everything comes from public
+// Draws the pictures of the README that change: the gaming graph (pictures/played.svg), the commit
+// graph under it (pictures/commits.svg) and the latest patch notes (pictures/notes.svg), each wide and
+// for a phone. Everything comes from public
 // pages: the play log of https://yozuryu.github.io/my-savepoint/, the projects' changelogs and releases.
 //   node build/draw.mjs
 import fs from 'node:fs';
@@ -46,6 +47,16 @@ async function days() {
         const d = new Date(start + i * DAY).toISOString().slice(0, 10), u = unlocks[d] ?? 0;
         return u >= 4 ? 3 : u >= 2 ? 2 : u || minutes[d] ? 1 : 0;
     });
+}
+
+// GitHub's own contribution map. It only answers with a token; without one the last picture stays.
+async function commits() {
+    if (!process.env.GITHUB_TOKEN) return null;
+    const query = '{user(login:"yozuryu"){contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{weekday contributionLevel}}}}}}';
+    const r = await json('https://api.github.com/graphql', { method: 'POST', headers: { authorization: `Bearer ${process.env.GITHUB_TOKEN}` }, body: JSON.stringify({ query }) });
+    if (!r.data?.user) throw new Error(`contributions: ${JSON.stringify(r.errors)}`);
+    const { totalContributions: total, weeks } = r.data.user.contributionsCollection.contributionCalendar;
+    return { total, weeks: weeks.map(w => w.contributionDays.map(d => [d.weekday, ['NONE', 'FIRST_QUARTILE', 'SECOND_QUARTILE', 'THIRD_QUARTILE', 'FOURTH_QUARTILE'].indexOf(d.contributionLevel)])) };
 }
 
 // The newest entry of each project: when, and a line about it
@@ -112,6 +123,32 @@ function played(levels) {
     save('played-phone.svg', card(420, 186, { x: 20, size: 21, small: 16, line: 25, gx: 20, gy: 102, step: 7.2, c: 5.8, pinY: 172, pinX: 20, pinEnd: 398, pins: 9 }));
     return n;
 }
+// A commit travels along the branch at the foot; the weeks it passes turn green.
+const GREENS = ['#1c3328', '#12633a', '#1f9149', '#37c75a', '#8cf29d'];
+function committed({ total, weeks }) {
+    const n = total.toLocaleString('en'), title = `Now this is the right graph lol. ${n} contributions in the last year. Also about games, somehow.`, GO = 1500, RUN = 2200;
+    const css = BASE + `.r{animation:r 460ms 450ms cubic-bezier(.2,.8,.2,1) backwards}@keyframes r{from{opacity:0;transform:translateY(8px)}}.w{animation:w 420ms ease-out backwards}@keyframes w{from{opacity:0}}`
+        + `.n{animation:n 320ms backwards}@keyframes n{from{fill:#2c5a43}45%{fill:#fff}}.l{stroke-dasharray:1;animation:l ${RUN}ms linear ${GO}ms backwards}@keyframes l{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`
+        + `.b{stroke-dasharray:1;animation:l 420ms linear backwards}.go{opacity:0;animation:go ${RUN}ms linear ${GO}ms}@keyframes go{from{opacity:1;transform:none}to{opacity:1;transform:translateX(var(--go))}}.end{animation:e 420ms ${GO + RUN}ms cubic-bezier(.2,.8,.2,1) backwards}@keyframes e{from{opacity:0;r:0}}` + STILL;
+    const card = (w, h, { x, size, small, line, gx, gy, step, c, x0, x1, by, forks, dots }) => {
+        const at = px => GO + Math.round((px - x0) / (x1 - x0) * RUN), cell = (i, d) => `M${(gx + i * step).toFixed(2)} ${(gy + d * step).toFixed(2)}h${c}v${c}h-${c}z`;
+        const green = weeks.map((wk, i) => {
+            const lit = [1, 2, 3, 4].map(l => { const d = wk.filter(v => v[1] === l).map(v => cell(i, v[0])).join(''); return d && `<path d="${d}" fill="${GREENS[l]}"/>`; }).join('');
+            return lit && `<g class="w" style="animation-delay:${at(gx + i * step)}ms">${lit}</g>`;
+        }).join('');
+        const up = 11, gap = (x1 - x0) / (dots - 1), px = i => x0 + i * gap, top = new Set(forks.flatMap(([a, b]) => Array.from({ length: b - a - 1 }, (_, k) => a + 1 + k)));
+        const branch = ([a, b]) => `M${px(a).toFixed(1)} ${by}C${(px(a) + gap * .55).toFixed(1)} ${by} ${(px(a) + gap * .45).toFixed(1)} ${by - up} ${px(a + 1).toFixed(1)} ${by - up}H${px(b - 1).toFixed(1)}C${(px(b) - gap * .45).toFixed(1)} ${by - up} ${(px(b) - gap * .55).toFixed(1)} ${by} ${px(b).toFixed(1)} ${by}`;
+        return svg(w, h, title, css, `<rect width="${w}" height="${h}" rx="4" fill="#10231b"/><g class="r"><text class="o" x="${x}" y="38" font-size="${size}">Now this is the right graph lol</text>` + [`${n} contributions in the last year.`, 'Also about games, somehow.'].map((t, k) => `<text class="f" x="${x}" y="${38 + line + k * (line - 3)}" font-size="${small}" fill-opacity=".86">${t}</text>`).join('') + '</g>'
+            + `<path d="${weeks.map((wk, i) => wk.map(v => cell(i, v[0])).join('')).join('')}" fill="${GREENS[0]}"/>${green}`
+            + `<g fill="none" stroke-width="2"><path d="M${x0} ${by}H${x1}" stroke="#2c5a43"/>${forks.map(f => `<path d="${branch(f)}" stroke="#2c5a43"/>`).join('')}<path class="l" pathLength="1" d="M${x0} ${by}H${x1}" stroke="#37c75a"/>${forks.map(f => `<path class="b" pathLength="1" style="animation-delay:${at(px(f[0]))}ms;animation-duration:${at(px(f[1])) - at(px(f[0]))}ms" d="${branch(f)}" stroke="#e5b143"/>`).join('')}</g>`
+            + Array.from({ length: dots }, (_, i) => top.has(i) ? `<circle class="n" style="animation-delay:${at(px(i))}ms" cx="${px(i).toFixed(1)}" cy="${by - up}" r="3.6" fill="#e5b143"/>` : `<circle class="n" style="animation-delay:${at(px(i))}ms" cx="${px(i).toFixed(1)}" cy="${by}" r="3.6" fill="#37c75a"/>`).join('')
+            + `<circle class="go" style="--go:${(x1 - x0).toFixed(1)}px" cx="${x0}" cy="${by}" r="5" fill="#fff"/><circle class="end" cx="${x1}" cy="${by}" r="6.5" fill="#10231b" stroke="#8cf29d" stroke-width="2.5"/>`);
+    };
+    const W = weeks.length;
+    save('commits.svg', card(880, 126, { x: 28, size: 20, small: 15, line: 24, gx: Math.round((880 - 26 - W * 8.4 + 1.6) * 10) / 10, gy: 22, step: 8.4, c: 6.8, x0: 32, x1: 847, by: 109, forks: [[3, 7], [11, 14], [17, 22]], dots: 25 }));
+    save('commits-phone.svg', card(420, 196, { x: 20, size: 21, small: 16, line: 25, gx: 20, gy: 102, step: 7.2, c: 5.8, x0: 24, x1: 391, by: 180, forks: [[2, 5], [7, 11]], dots: 14 }));
+    return n;
+}
 function patchNotes(list) {
     const title = `Latest patch notes. ${list.map(n => `${n.name}: ${fit(n.line, 64)}.`).join(' ')}`;
     const css = font('Sk', 'silkscreen.woff2', 400) + BASE + '.p{font-family:Sk,monospace}.k{animation:k 460ms cubic-bezier(.2,.8,.2,1) backwards}@keyframes k{from{opacity:0;transform:translateY(10px)}}.nw{animation:nw 1.6s steps(1) 2s infinite}@keyframes nw{50%{opacity:.25}}' + STILL;
@@ -130,7 +167,8 @@ function patchNotes(list) {
     }).join('')));
 }
 
-const [levels, list] = await Promise.all([days(), notes()]);
+const [levels, map, list] = await Promise.all([days(), commits(), notes()]);
 console.log(`${today}: ${played(levels)} days played`);
+if (map) console.log(`${committed(map)} contributions`);
 patchNotes(list);
 for (const n of list) console.log(`${n.date}  ${n.name}: ${fit(n.line, 60)}`);
