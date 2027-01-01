@@ -117,8 +117,8 @@ function patchNotes(list) {
     const css = font('Sk', 'silkscreen.woff2', 400) + BASE + '.p{font-family:Sk,monospace}.k{animation:k 460ms cubic-bezier(.2,.8,.2,1) backwards}@keyframes k{from{opacity:0;transform:translateY(10px)}}.nw{animation:nw 1.6s steps(1) 2s infinite}@keyframes nw{50%{opacity:.25}}' + STILL;
     const icon = (n, x, y, s) => fs.readFileSync(path.join(HERE, 'icons', `${n}.svg`), 'utf8').replace('x="0" y="0" width="16" height="16"', `x="${x}" y="${y}" width="${s}" height="${s}"`);
     const when = d => { const t = new Date(d); return `${t.getUTCDate()} ${t.toLocaleString('en', { month: 'short', timeZone: 'UTC' })}`; };
-    const fresh = d => Date.parse(today) - Date.parse(d) < 3 * DAY;
-    const tag = (n, x, y, size) => fresh(n.date) ? `<text class="p nw" x="${x}" y="${y}" font-size="${size}" text-anchor="end" style="fill:#f5d27a">NEW</text>` : '';
+    const fresh = n => n === list[0] && Date.parse(today) - Date.parse(n.date) < 7 * DAY;
+    const tag = (n, x, y, size) => fresh(n) ? `<text class="p nw" x="${x}" y="${y}" font-size="${size}" text-anchor="end" style="fill:#f5d27a">NEW</text>` : '';
     const box = (w, h, x, y, size, rows) => svg(w, h, title, css, `<rect width="${w}" height="${h}" rx="4" fill="#171d28"/><text class="o" x="${x}" y="${y}" font-size="${size}">Latest patch notes</text>${rows}`);
     save('notes.svg', box(880, 216, 32, 40, 20, list.map((n, k) => {
         const y = 62 + k * 37;
