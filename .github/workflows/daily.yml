@@ -1,0 +1,37 @@
+name: Redraw the pictures
+
+# Once a day: the gaming graph and the patch notes, committed only when they changed.
+on:
+  schedule:
+    - cron: '20 0 * * *'   # 07:20 in Jakarta, after My Savepoint's midnight run
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['build/**', '.github/workflows/daily.yml']
+
+permissions:
+  contents: write
+
+concurrency: redraw
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node build/draw.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Save what changed
+        run: |
+          git add pictures
+          git diff --cached --quiet && { echo "Nothing changed"; exit 0; }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -qm "chore: redraw the gaming graph and patch notes"
+          git pull -q --rebase
+          git push -q
