@@ -1,6 +1,6 @@
 // Draws the pictures of the README that change: the gaming graph (pictures/played.svg), the commit
-// graph under it (pictures/commits.svg) and the latest patch notes (pictures/notes.svg), each wide and
-// for a phone. Everything comes from public
+// graph under it (pictures/commits.svg), the latest patch notes (pictures/notes.svg) and the made-up
+// achievements (pictures/achievements.svg), each wide and for a phone. Everything comes from public
 // pages: the play log of https://yozuryu.github.io/my-savepoint/, the projects' changelogs and releases.
 //   node build/draw.mjs
 import fs from 'node:fs';
@@ -167,8 +167,43 @@ function patchNotes(list) {
     }).join('')));
 }
 
+// Achievements nobody asked for: three unlock one after another, the last one tries and stays locked.
+const COLOURS = { w: '#f4f1e8', g: '#c9ced6', d: '#7b8494', b: '#a8673a', k: '#6e4226', y: '#f5d27a', o: '#e5b143', r: '#e0525c', c: '#4aa9ee', n: '#37c75a', p: '#b38cff', x: '#2a2230' };
+const HAMMER = ['..gggggggg..', '.gwwwwwwwgg.', '.gwggggggggd', '.ggggggggdd.', '..dddbbdd...', '.....bk.....', '.....bk.....', '.....bk.....', '.....bk.....', '.....bk.....', '.....bk.....', '.....kk.....'];
+const BOXES = ['...rrrrrrr..', '...rwwrrrr..', '...rrrrrrr..', '.cccccccc...', '.cwwwcccc...', '.cccccccc...', '..nnnnnnnnn.', '..nwwnnnnnn.', '..nnnnnnnnn.', 'pppppppppp..', 'pwwwpppppp..', 'pppppppppp..'];
+const SHACKLE = ['...dddddd...', '..dggggggd..', '..dg....gd..', '..dg....gd..', '..dg....gd..'], BODY = ['.dddddddddd.', '.dggggggggd.', '.dgggxxgggd.', '.dgggxxgggd.', '.dggggggggd.', '.dddddddddd.'];
+function pixels(rows, x, y, u) {
+    const by = {};
+    rows.forEach((row, j) => { for (const m of row.matchAll(/([a-z])\1*/g)) (by[m[1]] ??= []).push(`M${x + m.index * u} ${y + j * u}h${m[0].length * u}v${u}h-${m[0].length * u}z`); });
+    return Object.entries(by).map(([k, d]) => `<path d="${d.join('')}" fill="${COLOURS[k]}"/>`).join('');
+}
+function achievements(unopened) {
+    const icon = (n, x, y, s) => fs.readFileSync(path.join(HERE, 'icons', `${n}.svg`), 'utf8').replace('x="0" y="0" width="16" height="16"', `x="${x}" y="${y}" width="${s}" height="${s}"`);
+    const A = [
+        { name: 'Instead of playing', line: ['Made an app about', 'games instead'], bg: '#4a2733', art: (x, y) => pixels(HAMMER, x + 10, y + 10, 3) },
+        { name: 'Did it again', line: ['Four of them now,', 'send help'], bg: '#1f2c4a', art: (x, y) => ['savepoint', 'cheevodex', 'emu-ra', 'home'].map((n, i) => icon(n, x + 8 + i % 2 * 21, y + 8 + (i >> 1) * 21, 19)).join('') },
+        { name: 'Collector', line: [`${unopened} games owned,`, 'never opened'], bg: '#1d3a38', art: (x, y) => pixels(BOXES, x + 10, y + 10, 3) },
+        { name: 'Clear the backlog', line: ['0.0% of players', 'have this'], locked: true },
+    ];
+    const title = `Achievements: ${A.map(a => `${a.name}${a.locked ? ' (locked)' : ''}, ${a.line.join(' ')}`).join('. ')}.`, AT = i => 800 + i * 650;
+    const css = BASE + '.u{animation:u 300ms steps(1) backwards}@keyframes u{from{opacity:0}}.z{transform-box:fill-box;transform-origin:center;animation:z 420ms cubic-bezier(.2,.9,.25,1) backwards}@keyframes z{0%{transform:scale(1)}35%{transform:scale(1.16)}100%{transform:none}}'
+        + '.s{opacity:0;animation:s 420ms linear}@keyframes s{from{opacity:.95;transform:translateX(0)}to{opacity:.5;transform:translateX(96px)}}.t{animation:t 300ms backwards}@keyframes t{from{opacity:.42}}'
+        + `.lk{animation:lk 6s ${AT(3)}ms backwards infinite}@keyframes lk{0%,12%,100%{transform:none}2%,6%,10%{transform:translateX(-2px)}4%,8%{transform:translateX(2px)}}.sh{animation:sh 6s ${AT(3)}ms backwards infinite}@keyframes sh{0%,13%,22%,100%{transform:none}14%,19%{transform:translateY(-3px)}}` + STILL;
+    const badge = (a, i, x, y) => {
+        const box = (edge, fill) => `<rect x="${x}" y="${y}" width="56" height="56" fill="${edge}"/><rect x="${x + 3}" y="${y + 3}" width="50" height="50" fill="${fill}"/>`;
+        if (a.locked) return box('#4b4352', '#2c2633') + `<g class="lk"><g class="sh">${pixels(SHACKLE, x + 10, y + 11, 3)}</g>${pixels(BODY, x + 10, y + 26, 3)}</g>`;
+        return `<g opacity=".999">${box('#4b4352', '#2c2633')}</g><g class="z" style="animation-delay:${AT(i)}ms"><g class="u" style="animation-delay:${AT(i) - 300}ms">${box('#e5b143', a.bg)}${a.art(x, y)}</g></g><g clip-path="url(#k${i})"><path class="s" style="animation-delay:${AT(i) + 60}ms" d="M${x - 30} ${y}h16v56h-16z" fill="#fff"/></g>`;
+    };
+    const clips = spots => `<defs>${spots.map(([x, y], i) => `<clipPath id="k${i}"><rect x="${x}" y="${y}" width="56" height="56"/></clipPath>`).join('')}</defs>`;
+    const words = (a, i, x, y, size, small, gap, rows) => `<g${a.locked ? ' opacity=".7"' : ` class="t" style="animation-delay:${AT(i)}ms"`}><text class="o" x="${x}" y="${y}" font-size="${size}">${a.name}</text>${rows.map((l, k) => `<text class="f" x="${x}" y="${y + gap + k * (gap - 2)}" font-size="${small}" fill-opacity=".86">${l}</text>`).join('')}</g>`;
+    const wide = A.map((_, i) => [28 + i * 211, 24]), tall = A.map((_, i) => [20, 20 + i * 72]);
+    save('achievements.svg', svg(880, 160, title, css, `<rect width="880" height="160" rx="4" fill="#211a29"/>${clips(wide)}` + A.map((a, i) => badge(a, i, ...wide[i]) + words(a, i, wide[i][0], 104, 17, 14.5, 20, a.line)).join('')));
+    save('achievements-phone.svg', svg(420, 312, title, css, `<rect width="420" height="312" rx="4" fill="#211a29"/>${clips(tall)}` + A.map((a, i) => badge(a, i, ...tall[i]) + words(a, i, 92, tall[i][1] + 24, 18, 15.5, 22, [a.line.join(' ')])).join('')));
+}
+
 const [levels, map, list] = await Promise.all([days(), commits(), notes()]);
 console.log(`${today}: ${played(levels)} days played`);
 if (map) console.log(`${committed(map)} contributions`);
 patchNotes(list);
+achievements((await json(`${SITE}steam/unplayed.json`)).games.length);
 for (const n of list) console.log(`${n.date}  ${n.name}: ${fit(n.line, 60)}`);
